@@ -94,7 +94,7 @@ foreach ($line in $lines) {
     elseif ($clean -match '^\(\d+\)') {
         $currentTitleType = "Parenthesis"
     }
-    elseif ($clean -match '^[①②③④⑤⑥⑦⑧⑨⑩]') {
+    elseif ($clean -match '^[①-㉚]') {
         $currentTitleType = "CircleNumber"
     }
 
@@ -129,7 +129,7 @@ foreach ($line in $lines) {
         $currentIndent = 4;
         $isTitle = $true;
     }
-    elseif ($clean -match '^[①②③④⑤⑥⑦⑧⑨⑩]') {
+    elseif ($clean -match '^[①-㉚]') {
         $indent = 6;
         $currentIndent = 6;
         $isTitle = $true;

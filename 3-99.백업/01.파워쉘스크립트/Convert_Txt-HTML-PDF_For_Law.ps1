@@ -78,7 +78,7 @@ function Convert-TxtToHtml {
         $processedText = [regex]::Replace($processedText, '^( *)(제\d+절(?:의\d+)*)', '$1<span class="idx-section">$2</span>') #절(가지항목 포함)
         $processedText = [regex]::Replace($processedText, '^( *)(제\d+관)', '$1<span class="idx-subsection">$2</span>') #관
         $processedText = [regex]::Replace($processedText, '^( *)(제\d+조(?:의\d+)*)', '$1<span class="idx-article">$2</span>') #조(가지항목 포함)
-        $processedText = [regex]::Replace($processedText, '^( *)([①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳])', '$1<span class="idx-paragraph">$2</span>') #항(원숫자)
+        $processedText = [regex]::Replace($processedText, '^( *)([①-㉚])', '$1<span class="idx-paragraph">$2</span>') #항(원숫자)
         $processedText = [regex]::Replace($processedText, '^( *)(\d{1,3}(?:의\d+)*\.)', '$1<span class="idx-subparagraph">$2</span>') #호(문단선두)
         $processedText = [regex]::Replace($processedText, '^( *)([가-하]\.)', '$1<span class="idx-item">$2</span>') #목(문단선두)
         $processedText = [regex]::Replace($processedText, '^( *)(\d{1,2}\))', '$1<span class="idx-item2">$2</span>') #목하위

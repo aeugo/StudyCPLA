@@ -179,7 +179,7 @@ function Convert-TxtToHtml {
         $processedText = [regex]::Replace($processedText, '^( *)([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.)', '$1<span class="idx-roman">$2</span>')
         $processedText = [regex]::Replace($processedText, '^( *)(\d{1,2}\.)', '$1<span class="idx-bracket">$2</span>')
         $processedText = [regex]::Replace($processedText, '^( *)(\(\d{1,2}\))', '$1<span class="idx-parenthesis">$2</span>')
-        $processedText = [regex]::Replace($processedText, '^( *)([①-⑳])', '$1<span class="idx-circle">$2</span>')
+        $processedText = [regex]::Replace($processedText, '^( *)([①-㉚])', '$1<span class="idx-circle">$2</span>')
         $processedText = [regex]::Replace($processedText, '^( *)([㉮-㉻])', '$1<span class="idx-circle2">$2</span>')
         $processedText = [regex]::Replace($processedText, '^( *)([㉠-㉭])', '$1<span class="idx-circle3">$2</span>') #원자음
         $processedText = [regex]::Replace($processedText, '^( *)([ⓐ-ⓩ])', '$1<span class="idx-circle4">$2</span>') #원영문
@@ -212,7 +212,7 @@ function Convert-TxtToHtml {
         # [우선순위 치환] 2. 목차 라인(로마숫자 등으로 시작하는 행)에 포함된 법 조문 번호 대괄호만 파란색 강조
         # (본문 내 텍스트는 제외)
         # ---------------------------------------------------------
-        if ($cleanTrimmed -match '^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.|\d+\.|\(\d+\)|[①-⑳]|[㉮-㉻]|[㉠-㉭|[ⓐ-ⓩ]|[⒜-⒵][ａ-ｚ])') {
+        if ($cleanTrimmed -match '^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.|\d+\.|\(\d+\)|[①-㉚]|[㉮-㉻]|[㉠-㉭|[ⓐ-ⓩ]|[⒜-⒵][ａ-ｚ])') {
             $processedText = [regex]::Replace($processedText, '(<[^>]+>)|(\[[^\]]+\])', {
                 param($m)
                 if ($m.Groups[1].Success) {
