@@ -160,7 +160,7 @@ WrapOrCleanSelectedText(openChar := "", closeChar := "")
     }
 
     ; 선택한 텍스트에서 지정된 특수문자(' " ‘’ “” 〈〉 「」) 모두 삭제
-    cleanedText := RegExReplace(copiedText, "['`"‘’“”〈〉「」*]")
+    cleanedText := RegExReplace(copiedText, "['```"‘’“”〈〉「」*]")
     
     ; 매개변수로 넘어온 시작/종료 문자로 감싸기
     A_Clipboard := openChar . cleanedText . closeChar
@@ -272,6 +272,7 @@ ReplaceSingleQuotes()
 !4::ExecuteAction(WrapOrCleanSelectedText, "「", "」") ;법령 전체
 !5::ExecuteAction(WrapOrCleanSelectedText, "“", "”") ;판례, 학자저서(논문)
 !6::ExecuteAction(WrapOrCleanSelectedText, "〈", "〉") ;쟁점
+!7::ExecuteAction(WrapOrCleanSelectedText, "``", "``") ;`강조
 !d::ExecuteAction(WrapOrCleanSelectedText) ;전체 특수문자 삭제
 !c::ExecuteAction(DeleteQuotes) ;강조용 따옴표 전체 삭제
 !r::ExecuteAction(ReplaceSingleQuotes) ;강조용 따옴표 대체(‘’ → ')
