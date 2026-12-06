@@ -13,8 +13,8 @@ $totalReplacements = 0
 $utf16Le = [System.Text.Encoding]::Unicode
 
 # 치환 대상 문자(ㆍ U+318D, · U+00B7) 및 목표 문자(・ U+30FB)
-$targets = @("`u{318D}", "`u{00B7}")
-$replacement = "`u{30FB}"
+$targets = @("	")
+$replacement = " "
 
 foreach ($file in $files) {
     # UTF-16 LE 인코딩으로 파일 내용 읽기
