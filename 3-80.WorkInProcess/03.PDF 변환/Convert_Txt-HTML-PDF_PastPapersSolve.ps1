@@ -176,6 +176,17 @@ function Convert-TxtToHtml {
         $processedText = $cleanLine
 
         # ---------------------------------------------------------
+        # [우선순위 치환] 0. [각주] 문자열을 목차 대괄호(.statute-blue)와 동일 색상으로 강조
+        # ---------------------------------------------------------
+        $processedText = [regex]::Replace($processedText, '(<[^>]+>)|(\[각주\])', {
+            param($m)
+            if ($m.Groups[1].Success) {
+                return $m.Groups[1].Value
+            }
+            return "<span class=`"statute-blue`">$($m.Groups[2].Value)</span>"
+        })
+
+        # ---------------------------------------------------------
         # [우선순위 치환] 1. 판결요지([1], [2]) 배경 강조
         # ---------------------------------------------------------
         $processedText = [regex]::Replace($processedText, '(<[^>]+>)|(\[\d+\])', {
@@ -255,7 +266,7 @@ function Convert-TxtToHtml {
                 color: #FF0000;
             }
 
-            /* 목차 내 대괄호(법령번호) 파란색 강조 */
+            /* 목차 내 대괄호(법령번호) 및 [각주] 강조 */
             .statute-blue {
                 color: #009999;
             }
