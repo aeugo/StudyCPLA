@@ -38,16 +38,21 @@ while ($lines.Count -gt 0 -and $lines[0].Trim() -eq "") {
     $lines.RemoveAt(0)
 }
 
-# 빈 행 제거 후 유효한 첫 행이 존재하는 경우 〈 〉 감싸기 처리
-if ($lines.Count -gt 0) {
-    $lawTitle = $lines[0].Trim()
-    # 기존 〈, 〉 및 안쪽 여백을 정리한 뒤 〈법령명〉 형태로 통일
-    $lawTitle = $lawTitle.Trim("〈", "〉", " ", "`t")
-    $lines[0] = "〈" + $lawTitle + "〉"
-} else {
+if ($lines.Count -eq 0) {
     Write-Host "처리할 내용이 없습니다." -ForegroundColor Yellow
     exit
 }
+
+# 첫 줄(법령명)의 앞뒤 공백 및 기존 〈, 〉 기호를 제거한 뒤 〈법령명〉으로 감쌈
+$firstLine = $lines[0].Trim()
+if ($firstLine.StartsWith("〈") -and $firstLine.EndsWith("〉")) {
+    $firstLine = $firstLine.Substring(1, $firstLine.Length - 2).Trim()
+} elseif ($firstLine.StartsWith("〈")) {
+    $firstLine = $firstLine.Substring(1).Trim()
+} elseif ($firstLine.EndsWith("〉")) {
+    $firstLine = $firstLine.Substring(0, $firstLine.Length - 1).Trim()
+}
+$lines[0] = "〈" + $firstLine + "〉"
 
 # ------------------------------------------------------
 # 3. 원본 빈 행 유지 및 법령 체계별 들여쓰기 정제
@@ -67,14 +72,11 @@ $patternHo2     = "^([0-9]+의[0-9]+)\.\s*(.+)$"
 $patternMok     = "^([가-힣])\.\s*(.+)$"
 $patternSubMok  = "^([0-9]+)\)\s*(.+)$"
 
-for ($idx = 0; $idx -lt $lines.Count; $idx++) {
-    $txt = $lines[$idx].Trim()
+# 첫 줄(법령명)은 들여쓰기 없이 그대로 추가
+$result.Add($lines[0])
 
-    # 첫 줄(법령명)은 들여쓰기 없이 그대로 유지
-    if ($idx -eq 0) {
-        $result.Add($txt)
-        continue
-    }
+for ($idx = 1; $idx -lt $lines.Count; $idx++) {
+    $txt = $lines[$idx].Trim()
 
     # 원본 파일의 빈 행인 경우 그대로 유지하여 추가
     if ($txt -eq "") {
@@ -102,6 +104,7 @@ for ($idx = 0; $idx -lt $lines.Count; $idx++) {
                 $bodyStr = $bodyStr -replace $patternHang, '$1 $2'
             }
             $bodyStr = $bodyStr -replace "①", "① " -replace "①  ", "① "
+            $bodyStr = $bodyStr -replace "「\s+", "「"
             $result.Add("  " + $bodyStr)
         }
         continue
@@ -111,6 +114,7 @@ for ($idx = 0; $idx -lt $lines.Count; $idx++) {
     if ($txt -match $patternHang) {
         $txt = "  " + ($txt -replace $patternHang, '$1 $2')
         $txt = $txt -replace "①", "① " -replace "①  ", "① "
+        $txt = $txt -replace "「\s+", "「"
         $result.Add($txt)
         continue
     }
@@ -118,6 +122,7 @@ for ($idx = 0; $idx -lt $lines.Count; $idx++) {
     # [호의2] 1의2. 2의2. ...
     if ($txt -match $patternHo2) {
         $txt = "    " + ($txt -replace $patternHo2, '$1. $2')
+        $txt = $txt -replace "「\s+", "「"
         $result.Add($txt)
         continue
     }
@@ -125,6 +130,7 @@ for ($idx = 0; $idx -lt $lines.Count; $idx++) {
     # [호] 1. 2. ...
     if ($txt -match $patternHo) {
         $txt = "    " + ($txt -replace $patternHo, '$1. $2')
+        $txt = $txt -replace "「\s+", "「"
         $result.Add($txt)
         continue
     }
@@ -132,6 +138,7 @@ for ($idx = 0; $idx -lt $lines.Count; $idx++) {
     # [목] 가. 나. ...
     if ($txt -match $patternMok) {
         $txt = "      " + ($txt -replace $patternMok, '$1. $2')
+        $txt = $txt -replace "「\s+", "「"
         $result.Add($txt)
         continue
     }
@@ -139,11 +146,13 @@ for ($idx = 0; $idx -lt $lines.Count; $idx++) {
     # [세목] 1) 2) ...
     if ($txt -match $patternSubMok) {
         $txt = "        " + ($txt -replace $patternSubMok, '$1) $2')
+        $txt = $txt -replace "「\s+", "「"
         $result.Add($txt)
         continue
     }
 
     # 기타 일반 본문
+    $txt = $txt -replace "「\s+", "「"
     $result.Add($txt)
 }
 
