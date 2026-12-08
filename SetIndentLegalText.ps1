@@ -16,9 +16,8 @@ $text = [System.IO.File]::ReadAllText($filePath, [System.Text.Encoding]::Unicode
 # 줄바꿈 단일화 (\r\n, \r -> \n)
 $text = $text -replace "`r`n", "`n"
 $text = $text -replace "`r", "`n"
-$text = $text -replace "·", "・" # U+00B7(·) -> U+30FB(・)
 
-# 특수문자 치환 (요청 구문 적용)
+# 특수문자 치환
 $text = $text -replace ""“", "‘"
 $text = $text -replace ""”", "’"
 $text = $text.Replace([char]0x318D, [char]0x30FB) # U+318D(ㆍ) -> U+30FB(・)
@@ -41,10 +40,10 @@ while ($lines.Count -gt 0 -and $lines[0].Trim() -eq "") {
 
 # 빈 행 제거 후 유효한 첫 행이 존재하는 경우 〈 〉 감싸기 처리
 if ($lines.Count -gt 0) {
-    $firstText = $lines[0].Trim()
-    if (-not $firstText.StartsWith("〈")) {
-        $lines[0] = "〈" + $firstText + "〉"
-    }
+    $lawTitle = $lines[0].Trim()
+    # 기존 〈, 〉 및 안쪽 여백을 정리한 뒤 〈법령명〉 형태로 통일
+    $lawTitle = $lawTitle.Trim("〈", "〉", " ", "`t")
+    $lines[0] = "〈" + $lawTitle + "〉"
 } else {
     Write-Host "처리할 내용이 없습니다." -ForegroundColor Yellow
     exit
@@ -68,8 +67,14 @@ $patternHo2     = "^([0-9]+의[0-9]+)\.\s*(.+)$"
 $patternMok     = "^([가-힣])\.\s*(.+)$"
 $patternSubMok  = "^([0-9]+)\)\s*(.+)$"
 
-foreach ($line in $lines) {
-    $txt = $line.Trim()
+for ($idx = 0; $idx -lt $lines.Count; $idx++) {
+    $txt = $lines[$idx].Trim()
+
+    # 첫 줄(법령명)은 들여쓰기 없이 그대로 유지
+    if ($idx -eq 0) {
+        $result.Add($txt)
+        continue
+    }
 
     # 원본 파일의 빈 행인 경우 그대로 유지하여 추가
     if ($txt -eq "") {
@@ -102,7 +107,7 @@ foreach ($line in $lines) {
         continue
     }
 
-    # [항] ① ~ ⑮
+    # [항] ① ~ ㉚
     if ($txt -match $patternHang) {
         $txt = "  " + ($txt -replace $patternHang, '$1 $2')
         $txt = $txt -replace "①", "① " -replace "①  ", "① "

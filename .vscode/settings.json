@@ -59,7 +59,7 @@
         "《[^《》]*》|(〈[^〉]+〉)": { //〈〉로 배경 강조(쟁점, 이슈)
             "regexFlags": "gm",
             "filterLanguageRegex": "plaintext",
-            "filterFileRegex": "^((?!관련법령).)*$", //관련법령 폴더 제외
+            //"filterFileRegex": "^((?!관련법령).)*$", //관련법령 폴더 제외
             "decorations": [
                 {
                     "backgroundColor": "#CCE0FF",

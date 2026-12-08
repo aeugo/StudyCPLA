@@ -91,6 +91,11 @@ function Convert-TxtToHtml {
     $fullText = $fullText.Replace("★", '<span class="star-red">★</span>')
     $fullText = $fullText.Replace("☆", '<span class="star-red">☆</span>')
     $fullText = $fullText.Replace("#기출", '<span class="star-red">#기출</span>')
+    $svgCircle = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" style="width:1em;height:1em;vertical-align:-0.15em;display:inline;"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#E53935" stroke-width="3"/></svg>'
+    $svgCross  = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" style="width:1em;height:1em;vertical-align:-0.15em;display:inline;"><line x1="5" y1="5" x2="19" y2="19" stroke="#E53935" stroke-width="3" stroke-linecap="round"/><line x1="19" y1="5" x2="5" y2="19" stroke="#E53935" stroke-width="3" stroke-linecap="round"/></svg>'
+
+    $fullText = $fullText.Replace("⭕", $svgCircle)
+    $fullText = $fullText.Replace("❌", $svgCross)
 
     # ---------------------------------------------------------
     # [1번 질의 분기] 쟁점, 법령, 판례 배경 강조 처리
