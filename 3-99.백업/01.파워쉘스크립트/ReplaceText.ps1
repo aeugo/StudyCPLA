@@ -13,6 +13,10 @@ $totalReplacements = 0
 $utf16Le = [System.Text.Encoding]::Unicode
 
 # 치환 대상 문자(ㆍ U+318D, · U+00B7) 및 목표 문자(・ U+30FB)
+# $targets = @("`u{318D}", "`u{00B7}")
+# $replacement = "`u{30FB}"
+
+# 치환하고 싶은 텍스트
 $targets = @("	")
 $replacement = " "
 
