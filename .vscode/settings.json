@@ -26,21 +26,21 @@
         "editor.wrappingIndent": "none" //자동줄바꿈 시 들여쓰기 비활성
     },
     "highlight.regexes": {
-        "(판\\d*\\))": {
-            "regexFlags": "gm",
-            "filterLanguageRegex": "plaintext",
-            "filterFileRegex": "^((?!관련법령).)*$", //관련법령 폴더 제외
-            "decorations": [
-                {
+        // "(판\\d*\\))": {
+        //     "regexFlags": "gm",
+        //     "filterLanguageRegex": "plaintext",
+        //     "filterFileRegex": "^((?!관련법령).)*$", //관련법령 폴더 제외
+        //     "decorations": [
+        //         {
 
-                    "backgroundColor": "#FF0000",
-                    "color": "#000000",
-                    "borderStyle": "solid",
-                    "borderColor": "#FFFFFF",
-                    "borderWidth": "3px 0px 1px 0px"
-                }
-            ]
-        },
+        //             "backgroundColor": "#FF0000",
+        //             "color": "#000000",
+        //             "borderStyle": "solid",
+        //             "borderColor": "#FFFFFF",
+        //             "borderWidth": "3px 0px 1px 0px"
+        //         }
+        //     ]
+        // },
         "(?![^《》]*》)('[^']+')" : { //''로 배경 강조(문장)
             "regexFlags": "gm",
             "filterLanguageRegex": "plaintext",
