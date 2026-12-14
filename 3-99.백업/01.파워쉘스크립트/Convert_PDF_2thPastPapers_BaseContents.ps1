@@ -1,3 +1,4 @@
+# 기본서 및 2차 기출 문제 PDF 변환 및 병합 자동화 스크립트
 $folder = Get-Location
 $afterFolder = Join-Path $folder "AFTER"
 $mergedOutputPath = Join-Path $afterFolder "Merged.pdf"
@@ -26,6 +27,11 @@ while ($keepKeywordHighlight -notmatch "^[YN]$") {
 $deleteOriginals = ""
 while ($deleteOriginals -notmatch "^[YN]$") {
     $deleteOriginals = (Read-Host "3. PDF 파일 병합 후 원본 PDF 파일을 삭제하겠습니까? (Y/N)").ToUpper().Trim()
+}
+
+$deleteTxtOriginals = ""
+while ($deleteTxtOriginals -notmatch "^[YN]$") {
+    $deleteTxtOriginals = (Read-Host "4. PDF 파일 병합 후 원본 TXT 파일을 삭제하겠습니까? (Y/N)").ToUpper().Trim()
 }
 Write-Host "---------------------------------------------------------"
 
@@ -197,22 +203,11 @@ function Convert-TxtToHtml {
             return "<span class=`"case-num-bg`">$($m.Groups[2].Value)</span>"
         })
 
-        # # ---------------------------------------------------------
-        # # [우선순위 치환] 2. 목차의 법 조문 번호 강조([]) 파란색 강조
-        # # ---------------------------------------------------------
-        # $processedText = [regex]::Replace($processedText, '(<[^>]+>)|(\[[^\]]+\])', {
-        #     param($m)
-        #     if ($m.Groups[1].Success) {
-        #         return $m.Groups[1].Value
-        #     }
-        #     return "<span class=`"statute-blue`">$($m.Groups[2].Value)</span>"
-        # })
-
         # ---------------------------------------------------------
         # [우선순위 치환] 2. 목차 라인(로마숫자 등으로 시작하는 행)에 포함된 법 조문 번호 대괄호만 파란색 강조
         # (본문 내 텍스트는 제외)
         # ---------------------------------------------------------
-        if ($cleanTrimmed -match '^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.|\d+\.|\(\d+\)|[①-㉚]|[㉮-㉻]|[㉠-㉭|[ⓐ-ⓩ]|[⒜-⒵][ａ-ｚ])') {
+        if ($cleanTrimmed -match '^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.|\d+\.|\(\d+\)|[①-㉚]|[㉮-㉻]|[㉠-㉭]|[ⓐ-ⓩ]|[⒜-⒵][ａ-ｚ])') {
             $processedText = [regex]::Replace($processedText, '(<[^>]+>)|(\[[^\]]+\])', {
                 param($m)
                 if ($m.Groups[1].Success) {
@@ -471,7 +466,7 @@ $idx = 1
 foreach ($file in $files) {
     Write-Host "[$idx/$total] 처리중 : $($file.Name)"
     
-    $firstLine = (Get-Content -LiteralPath $file.FullName -Encoding UTF8 -TotalCount 1).Trim()
+    $firstLine = (Get-Content -LiteralPath $file.FullName -Encoding UTF-8 -TotalCount 1).Trim()
     $firstLine = $firstLine.Replace('<', '[').Replace('>', ']')
     foreach ($c in [System.IO.Path]::GetInvalidFileNameChars()) { $firstLine = $firstLine.Replace($c, ' ') }
     $firstLine = ($firstLine -replace '\s+', ' ').Trim()
@@ -506,8 +501,6 @@ foreach ($file in $files) {
     $process.StartInfo = $psi
     $null = $process.Start()
     $process.WaitForExit()
-
-    #Start-Sleep -Milliseconds 300
 
     if (Test-Path -LiteralPath $tempHtmlPath) { Remove-Item -LiteralPath $tempHtmlPath -Force }
 
@@ -567,6 +560,18 @@ if (Test-Path -LiteralPath $mergedOutputPath) {
         Write-Host ">> 개별 원본 PDF 파일 삭제 완료."
     } else {
         Write-Host ">> 3. 옵션(N)에 따라 개별 원본 PDF 파일들을 그대로 보존합니다."
+    }
+
+    if ($deleteTxtOriginals -eq "Y") {
+        Write-Host ">> 4. 옵션(Y)에 따라 원본 TXT 파일 청소를 시작합니다."
+        foreach ($txtFile in $files) {
+            if (Test-Path -LiteralPath $txtFile.FullName) {
+                Remove-Item -LiteralPath $txtFile.FullName -Force
+            }
+        }
+        Write-Host ">> 원본 TXT 파일 삭제 완료."
+    } else {
+        Write-Host ">> 4. 옵션(N)에 따라 원본 TXT 파일들을 그대로 보존합니다."
     }
 } else {
     Write-Host "[오류] PDF 병합 중 예상치 못한 문제가 발생했습니다." -ForegroundColor Red

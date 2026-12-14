@@ -1,3 +1,4 @@
+# 법령 PDF 변환 및 병합 자동화 스크립트
 $folder = Get-Location
 $afterFolder = Join-Path $folder "AFTER"
 

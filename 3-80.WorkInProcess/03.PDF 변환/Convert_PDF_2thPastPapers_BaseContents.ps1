@@ -1,3 +1,4 @@
+# 기본서 및 2차 기출 문제 PDF 변환 및 병합 자동화 스크립트
 $folder = Get-Location
 $afterFolder = Join-Path $folder "AFTER"
 $mergedOutputPath = Join-Path $afterFolder "Merged.pdf"
@@ -26,6 +27,11 @@ while ($keepKeywordHighlight -notmatch "^[YN]$") {
 $deleteOriginals = ""
 while ($deleteOriginals -notmatch "^[YN]$") {
     $deleteOriginals = (Read-Host "3. PDF 파일 병합 후 원본 PDF 파일을 삭제하겠습니까? (Y/N)").ToUpper().Trim()
+}
+
+$deleteTxtOriginals = ""
+while ($deleteTxtOriginals -notmatch "^[YN]$") {
+    $deleteTxtOriginals = (Read-Host "4. PDF 파일 병합 후 원본 TXT 파일을 삭제하겠습니까? (Y/N)").ToUpper().Trim()
 }
 Write-Host "---------------------------------------------------------"
 
@@ -91,11 +97,6 @@ function Convert-TxtToHtml {
     $fullText = $fullText.Replace("★", '<span class="star-red">★</span>')
     $fullText = $fullText.Replace("☆", '<span class="star-red">☆</span>')
     $fullText = $fullText.Replace("#기출", '<span class="star-red">#기출</span>')
-    $svgCircle = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" style="width:1em;height:1em;vertical-align:-0.15em;display:inline;"><circle cx="12" cy="12" r="8.5" fill="none" stroke="#E53935" stroke-width="3"/></svg>'
-    $svgCross  = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" style="width:1em;height:1em;vertical-align:-0.15em;display:inline;"><line x1="5" y1="5" x2="19" y2="19" stroke="#E53935" stroke-width="3" stroke-linecap="round"/><line x1="19" y1="5" x2="5" y2="19" stroke="#E53935" stroke-width="3" stroke-linecap="round"/></svg>'
-
-    $fullText = $fullText.Replace("⭕", $svgCircle)
-    $fullText = $fullText.Replace("❌", $svgCross)
 
     # ---------------------------------------------------------
     # [1번 질의 분기] 쟁점, 법령, 판례 배경 강조 처리
@@ -123,8 +124,7 @@ function Convert-TxtToHtml {
         $fullText = [regex]::Replace($fullText, "‘([^’]+)’", '<span class="keyword-gold">$1</span>') #중요키워드
     }
 
-    # 질의와 상관없이 특수문자(작은 따옴표(')와 큰 따옴표(")) 삭제(HTML 태그 제외)
-    # 쟁점용 〈(U+3008)과 〉(U+3009)는 유지
+    #질의와 상관없이 특수문자(작은 따옴표(')와 큰 따옴표(")) 삭제(HTML 태그 제외)
     $fullText = [regex]::Replace($fullText, '(<[^>]+>)|[''""]', {
         param($m)
         if ($m.Groups[1].Success) {
@@ -133,10 +133,13 @@ function Convert-TxtToHtml {
         return ""
     })
 
+    #질의와 상관없이 특수문자(작은 따옴표(')와 큰 따옴표(")를 제외한 전체) 삭제
     $fullText = $fullText.Replace([string][char]0x2018, "") # ‘ (왼쪽 둥근 작은따옴표)
     $fullText = $fullText.Replace([string][char]0x2019, "") # ’ (오른쪽 둥근 작은따옴표)
     $fullText = $fullText.Replace([string][char]0x201C, "") # “ (왼쪽 둥근 큰따옴표)
     $fullText = $fullText.Replace([string][char]0x201D, "") # ” (오른쪽 둥근 큰따옴표)
+    $fullText = $fullText.Replace([string][char]0x3008, "") # 〈 (홑화살괄호 열기)
+    $fullText = $fullText.Replace([string][char]0x3009, "") # 〉 (홑화살괄호 닫기)
     $fullText = $fullText.Replace([string][char]0x300C, "") # 「 (낫표 열기)
     $fullText = $fullText.Replace([string][char]0x300D, "") # 」 (낫표 닫기)
 
@@ -177,19 +180,17 @@ function Convert-TxtToHtml {
             $pClass = "problem-title"
         }
 
-        # 목차 숫자 강조 제외 (일반 텍스트로 유지)
+        # 목차 기호 치환 처리
         $processedText = $cleanLine
-
-        # ---------------------------------------------------------
-        # [우선순위 치환] 0. [각주] 문자열을 목차 대괄호(.statute-blue)와 동일 색상으로 강조
-        # ---------------------------------------------------------
-        $processedText = [regex]::Replace($processedText, '(<[^>]+>)|(\[각주\])', {
-            param($m)
-            if ($m.Groups[1].Success) {
-                return $m.Groups[1].Value
-            }
-            return "<span class=`"statute-blue`">$($m.Groups[2].Value)</span>"
-        })
+        $processedText = [regex]::Replace($processedText, '^( *)([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.)', '$1<span class="idx-roman">$2</span>')
+        $processedText = [regex]::Replace($processedText, '^( *)(\d{1,2}\.)', '$1<span class="idx-bracket">$2</span>')
+        $processedText = [regex]::Replace($processedText, '^( *)(\(\d{1,2}\))', '$1<span class="idx-parenthesis">$2</span>')
+        $processedText = [regex]::Replace($processedText, '^( *)([①-㉚])', '$1<span class="idx-circle">$2</span>')
+        $processedText = [regex]::Replace($processedText, '^( *)([㉮-㉻])', '$1<span class="idx-circle2">$2</span>')
+        $processedText = [regex]::Replace($processedText, '^( *)([㉠-㉭])', '$1<span class="idx-circle3">$2</span>') #원자음
+        $processedText = [regex]::Replace($processedText, '^( *)([ⓐ-ⓩ])', '$1<span class="idx-circle4">$2</span>') #원영문
+        $processedText = [regex]::Replace($processedText, '^( *)([⒜-⒵])', '$1<span class="idx-circle5">$2</span>') #괄호영문
+        $processedText = [regex]::Replace($processedText, '^( *)([ａ-ｚ])', '$1<span class="idx-circle6">$2</span>') #특수문자영문
 
         # ---------------------------------------------------------
         # [우선순위 치환] 1. 판결요지([1], [2]) 배경 강조
@@ -271,7 +272,7 @@ function Convert-TxtToHtml {
                 color: #FF0000;
             }
 
-            /* 목차 내 대괄호(법령번호) 및 [각주] 강조 */
+            /* 목차 내 대괄호(법령번호) 파란색 강조 */
             .statute-blue {
                 color: #009999;
             }
@@ -285,6 +286,101 @@ function Convert-TxtToHtml {
                 padding-bottom: 1.2px;
                 padding-left: 0.5px;
                 padding-right: 1px;
+            }
+            /*목차*/
+            .idx-roman {
+                background: linear-gradient(to top, #FF0000 90%, transparent 90%);
+                display: inline;
+                box-decoration-break: clone;
+                -webkit-box-decoration-break: clone;
+                padding-top: 1px;
+                padding-bottom: 1px;
+                padding-left: 0px;
+                padding-right: 1px;
+            }
+            .idx-bracket {
+                background: linear-gradient(to top, #FFC000 90%, transparent 90%);
+                display: inline;
+                box-decoration-break: clone;
+                -webkit-box-decoration-break: clone;
+                padding-top: 1px;
+                padding-bottom: 1px;
+                padding-left: 2.5px;
+                padding-right: 2.5px;
+            }
+            .idx-parenthesis {
+                background: linear-gradient(to top, #92D050 90%, transparent 90%);
+                display: inline;
+                box-decoration-break: clone;
+                -webkit-box-decoration-break: clone;
+                padding-top: 0.6px;
+                padding-bottom: 1.2px;
+                padding-left: 0.5px;
+                padding-right: 1px;
+            }
+            .idx-circle {
+                background: linear-gradient(to top, #8CDBF8 90%, transparent 90%);
+                display: inline;
+                box-decoration-break: clone;
+                -webkit-box-decoration-break: clone;
+                padding-top: 0.8px;
+                padding-bottom: 1.2px;
+                padding-left: 1.2px;
+                padding-right: 2.2px;
+            }
+            .idx-circle2 {
+                background: linear-gradient(to top, #E2E2E2 90%, transparent 90%);
+                display: inline;
+                box-decoration-break: clone;
+                -webkit-box-decoration-break: clone;
+                padding-top: 0.8px;
+                padding-bottom: 1.2px;
+                padding-left: 1.2px;
+                padding-right: 2.2px;
+            }
+            /*원자음*/
+            .idx-circle3 {
+                background: linear-gradient(to top, #FFE1FF 90%, transparent 90%);
+                display: inline;
+                box-decoration-break: clone;
+                -webkit-box-decoration-break: clone;
+                padding-top: 0.8px;
+                padding-bottom: 1.2px;
+                padding-left: 1.2px;
+                padding-right: 2.2px;
+            }
+            /*원영문*/
+            .idx-circle4 {
+                background: linear-gradient(to top, #C6E0B4 90%, transparent 90%);
+                display: inline;
+                box-decoration-break: clone;
+                -webkit-box-decoration-break: clone;
+                padding-top: 0.8px;
+                padding-bottom: 1.2px;
+                padding-left: 1.2px;
+                padding-right: 2.2px;
+            }
+            /*괄호영문*/
+            .idx-circle5 {
+                background: linear-gradient(to top, #CCFFFF 90%, transparent 90%);
+                display: inline;
+                box-decoration-break: clone;
+                -webkit-box-decoration-break: clone;
+                padding-top: 0.8px;
+                padding-bottom: 1.2px;
+                padding-left: 1.2px;
+                padding-right: 2.2px;
+            }
+            /*특수문자영문*/
+            .idx-circle6 {
+                background: linear-gradient(to top, #ECD9FF 90%, transparent 90%);
+                display: inline;
+                box-decoration-break: clone;
+                -webkit-box-decoration-break: clone;
+                padding-top: 0.8px;
+                padding-bottom: 1.2px;
+                padding-left: 1.2px;
+                padding-right: 2.2px;
             }
 
             /*쟁점*/
@@ -369,6 +465,11 @@ $idx = 1
 
 foreach ($file in $files) {
     Write-Host "[$idx/$total] 처리중 : $($file.Name)"
+    
+    $firstLine = (Get-Content -LiteralPath $file.FullName -Encoding UTF-8 -TotalCount 1).Trim()
+    $firstLine = $firstLine.Replace('<', '[').Replace('>', ']')
+    foreach ($c in [System.IO.Path]::GetInvalidFileNameChars()) { $firstLine = $firstLine.Replace($c, ' ') }
+    $firstLine = ($firstLine -replace '\s+', ' ').Trim()
 
     Write-Host "  1. HTML 변환 및 스타일 가공 ([쟁점, 법령(학자), 판례(저술)] 강조 : $keepHighlight, [키워드, 중요 키워드] 강조 : $keepKeywordHighlight)" -ForegroundColor Gray
     $htmlResult = Convert-TxtToHtml $file.FullName $keepHighlight $keepKeywordHighlight
@@ -377,8 +478,7 @@ foreach ($file in $files) {
     [System.IO.File]::WriteAllText($tempHtmlPath, $htmlResult, [System.Text.Encoding]::UTF8)
 
     Write-Host "  2. 백그라운드 PDF 인쇄 진행" -ForegroundColor Gray
-    # 원본 텍스트 파일명과 동일한 PDF 파일명 생성 (예: 1-01-01.txt -> 1-01-01.pdf)
-    $pdfName = "$($file.BaseName).pdf"
+    $pdfName = "$firstLine$($file.BaseName).pdf"
     $pdfPath = Join-Path $afterFolder $pdfName
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -460,6 +560,18 @@ if (Test-Path -LiteralPath $mergedOutputPath) {
         Write-Host ">> 개별 원본 PDF 파일 삭제 완료."
     } else {
         Write-Host ">> 3. 옵션(N)에 따라 개별 원본 PDF 파일들을 그대로 보존합니다."
+    }
+
+    if ($deleteTxtOriginals -eq "Y") {
+        Write-Host ">> 4. 옵션(Y)에 따라 원본 TXT 파일 청소를 시작합니다."
+        foreach ($txtFile in $files) {
+            if (Test-Path -LiteralPath $txtFile.FullName) {
+                Remove-Item -LiteralPath $txtFile.FullName -Force
+            }
+        }
+        Write-Host ">> 원본 TXT 파일 삭제 완료."
+    } else {
+        Write-Host ">> 4. 옵션(N)에 따라 원본 TXT 파일들을 그대로 보존합니다."
     }
 } else {
     Write-Host "[오류] PDF 병합 중 예상치 못한 문제가 발생했습니다." -ForegroundColor Red
