@@ -7,6 +7,19 @@ if (!(Test-Path -LiteralPath $afterFolder)) {
 }
 
 # -------------------------------------------------------------
+# [단계 1] 사용자 선택 기능 분기 입력창
+# -------------------------------------------------------------
+Write-Host "========================================================="
+Write-Host "                  법령 PDF 변환 자동화                   "
+Write-Host "========================================================="
+
+$deleteTxtOriginals = ""
+while ($deleteTxtOriginals -notmatch "^[YN]$") {
+    $deleteTxtOriginals = (Read-Host "PDF 변환 완료 후 원본 TXT 파일을 삭제하겠습니까? (Y/N)").ToUpper().Trim()
+}
+Write-Host "---------------------------------------------------------"
+
+# -------------------------------------------------------------
 # [환경 검증] 가용 인프라(Edge 브라우저) 확인
 # -------------------------------------------------------------
 $edgePath = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
@@ -85,7 +98,6 @@ function Convert-TxtToHtml {
         $processedText = [regex]::Replace($processedText, '^( *)(\d{1,2}\))', '$1<span class="idx-item2">$2</span>') #목하위
 
         # 4) 본문 내 참조 구문 통합 하이라이트 치환
-        #$processedText = [regex]::Replace($processedText, '(?<!<[^>]*)(?!다목적댐|특정단어2)(?:(?:법|영)\s+)?((?:제\d+조(?:의\d+)*|제\d+항|제\d+호(?:의\d+)*)\s+(?:본문|단서|전단|후단)|제\d+조(?:의\d+)*|제\d+항|제\d+호(?:의\d+)*|(?:가|나|다|라|마|바|사|아|자|차|카|타|파|하)목|별지\s*제\d+호(?:의\d+)*\s*서식|별표\s*\d+(?:의\d+)*|제\d+급)', '<span class="idx-article">$0</span>')
         $processedText = [regex]::Replace($processedText, '(?<!<[^>]*)(?<!class="[^"]*)(?!다목적댐|특정단어2)(?:(?:법|영)\s+)?((?:제\d+조(?:의\d+)*|제\d+항|제\d+호(?:의\d+)*)\s+(?:본문|단서|전단|후단)|제\d+편|제\d+장(?:의\\d+)*|제\d+절(?:의\\d+)*|제\d+관|제\d+조(?:의\d+)*|제\d+항|제\d+호(?:의\d+)*|(?:가|나|다|라|마|바|사|아|자|차|카|타|파|하)목|별지\s*제\d+호(?:의\d+)*\s*서식|별표\s*\d+(?:의\d+)*|제\d+급)(?![^<]*<\/span>)', {
             param($m)
             # 이미 태그에 감싸진 상태인 경우 치환 제외
@@ -286,6 +298,7 @@ function Convert-TxtToHtml {
 # [루프 구동] 개별 파일 PDF 변환 수행
 # -------------------------------------------------------------
 $idx = 1
+$convertedTxtFiles = @()
 
 foreach ($file in $files) {
     Write-Host "[$idx/$total] 처리중 : $($file.Name)"
@@ -319,13 +332,30 @@ foreach ($file in $files) {
     $null = $process.Start()
     $process.WaitForExit()
 
-    #Start-Sleep -Milliseconds 300
-
     if (Test-Path -LiteralPath $tempHtmlPath) { Remove-Item -LiteralPath $tempHtmlPath -Force }
+
+    if (Test-Path -LiteralPath $pdfPath) {
+        $convertedTxtFiles += $file
+    }
 
     Write-Host "  3. 변환 완료"
     Write-Host ""
     $idx++
+}
+
+# -------------------------------------------------------------
+# [후처리] 원본 TXT 파일 삭제 또는 유지
+# -------------------------------------------------------------
+if ($deleteTxtOriginals -eq "Y") {
+    Write-Host ">> 옵션(Y)에 따라 PDF 변환이 완료된 원본 TXT 파일을 삭제합니다."
+    foreach ($txtFile in $convertedTxtFiles) {
+        if (Test-Path -LiteralPath $txtFile.FullName) {
+            Remove-Item -LiteralPath $txtFile.FullName -Force
+        }
+    }
+    Write-Host ">> 원본 TXT 파일 삭제 완료."
+} else {
+    Write-Host ">> 옵션(N)에 따라 원본 TXT 파일을 그대로 유지합니다."
 }
 
 Write-Host "=============================================================="

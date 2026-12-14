@@ -147,12 +147,13 @@ function Convert-TxtToHtml {
     $fullText = [regex]::Replace($fullText, '(?i)(<img\b[^>]*>)\s*[\r\n]+(\s*[\r\n]+)*', "`$1`n") # <img ...> 태그 직후에 존재하는 연속 빈 행(공백 행) 일괄 제거
 
     # ---------------------------------------------------------
-    # [항상 실행] 마스킹해둔 《...》 원본 복원
+    # [항상 실행] 마스킹해둔 《...》 원본 복원 (배경 강조 차단 래퍼 적용)
     # ---------------------------------------------------------
     for ($k = 0; $k -lt $protectedTexts.Count; $k++) {
         $placeholder = "___EXCLUDED_DOUBLE_ANGLE_${k}___"
         $restoredContent = $protectedTexts[$k].Replace("`n", "<br>")
-        $fullText = $fullText.Replace($placeholder, $restoredContent)
+        $wrappedContent = "<span class=`"no-highlight`">$restoredContent</span>"
+        $fullText = $fullText.Replace($placeholder, $wrappedContent)
     }
 
     # 개별 행 단위 처리 진행
@@ -180,28 +181,22 @@ function Convert-TxtToHtml {
             $pClass = "problem-title"
         }
 
-        # 목차 기호 치환 처리
+        # 목차 기호 치환 처리 (《...》 보호 span 내부는 제외)
         $processedText = $cleanLine
-        $processedText = [regex]::Replace($processedText, '^( *)([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.)', '$1<span class="idx-roman">$2</span>')
-        $processedText = [regex]::Replace($processedText, '^( *)(\d{1,2}\.)', '$1<span class="idx-bracket">$2</span>')
-        $processedText = [regex]::Replace($processedText, '^( *)(\(\d{1,2}\))', '$1<span class="idx-parenthesis">$2</span>')
-        $processedText = [regex]::Replace($processedText, '^( *)([①-㉚])', '$1<span class="idx-circle">$2</span>')
-        $processedText = [regex]::Replace($processedText, '^( *)([㉮-㉻])', '$1<span class="idx-circle2">$2</span>')
-        $processedText = [regex]::Replace($processedText, '^( *)([㉠-㉭])', '$1<span class="idx-circle3">$2</span>') #원자음
-        $processedText = [regex]::Replace($processedText, '^( *)([ⓐ-ⓩ])', '$1<span class="idx-circle4">$2</span>') #원영문
-        $processedText = [regex]::Replace($processedText, '^( *)([⒜-⒵])', '$1<span class="idx-circle5">$2</span>') #괄호영문
-        $processedText = [regex]::Replace($processedText, '^( *)([ａ-ｚ])', '$1<span class="idx-circle6">$2</span>') #특수문자영문
+        $processedText = [regex]::Replace($processedText, '^( *)(?![^<]*</span>)([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.)', '$1<span class="idx-roman">$2</span>')
+        $processedText = [regex]::Replace($processedText, '^( *)(?![^<]*</span>)(\d{1,2}\.)', '$1<span class="idx-bracket">$2</span>')
+        $processedText = [regex]::Replace($processedText, '^( *)(?![^<]*</span>)(\(\d{1,2}\))', '$1<span class="idx-parenthesis">$2</span>')
+        $processedText = [regex]::Replace($processedText, '^( *)(?![^<]*</span>)([①-㉚])', '$1<span class="idx-circle">$2</span>')
+        $processedText = [regex]::Replace($processedText, '^( *)(?![^<]*</span>)([㉮-㉻])', '$1<span class="idx-circle2">$2</span>')
+        $processedText = [regex]::Replace($processedText, '^( *)(?![^<]*</span>)([㉠-㉭])', '$1<span class="idx-circle3">$2</span>') #원자음
+        $processedText = [regex]::Replace($processedText, '^( *)(?![^<]*</span>)([ⓐ-ⓩ])', '$1<span class="idx-circle4">$2</span>') #원영문
+        $processedText = [regex]::Replace($processedText, '^( *)(?![^<]*</span>)([⒜-⒵])', '$1<span class="idx-circle5">$2</span>') #괄호영문
+        $processedText = [regex]::Replace($processedText, '^([ \t]*)(?![^<]*</span>)([ａ-ｚ])(?![A-Za-z0-9가-힣])', '$1<span class="idx-circle6">$2</span>') #특수문자영문
 
         # ---------------------------------------------------------
-        # [우선순위 치환] 1. 판결요지([1], [2]) 배경 강조
+        # [우선순위 치환] 1. 판결요지([1], [2]) 배경 강조 ("－[1]" 형태만 적용)
         # ---------------------------------------------------------
-        $processedText = [regex]::Replace($processedText, '(<[^>]+>)|(\[\d+\])', {
-            param($m)
-            if ($m.Groups[1].Success) {
-                return $m.Groups[1].Value
-            }
-            return "<span class=`"case-num-bg`">$($m.Groups[2].Value)</span>"
-        })
+        $processedText = [regex]::Replace($processedText, '^([ \t]*－[ \t]*)(\[\d+\])', '$1<span class="case-num-bg">$2</span>')
 
         # ---------------------------------------------------------
         # [우선순위 치환] 2. 목차 라인(로마숫자 등으로 시작하는 행)에 포함된 법 조문 번호 대괄호만 파란색 강조
@@ -247,6 +242,12 @@ function Convert-TxtToHtml {
             span {
                 vertical-align: baseline;
                 line-height: inherit;
+                display: inline;
+            }
+            .no-highlight {
+                background: none !important;
+                background-color: transparent !important;
+                background-image: none !important;
                 display: inline;
             }
 
