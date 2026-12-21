@@ -17,8 +17,8 @@ $utf16Le = [System.Text.Encoding]::Unicode
 # $replacement = "`u{30FB}"
 
 # 치환하고 싶은 텍스트
-$targets = @("	")
-$replacement = " "
+$targets = @(" : ")
+$replacement = ": "
 
 foreach ($file in $files) {
     # UTF-16 LE 인코딩으로 파일 내용 읽기
