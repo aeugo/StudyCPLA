@@ -117,7 +117,7 @@ function Convert-TxtToHtml {
             return "<span class=`"quote-purple`">$($m.Groups[2].Value)</span>" # 본문 큰따옴표 텍스트만 강조 태그로 감쌈
         })
         
-        $fullText = [regex]::Replace($fullText, '「([^」]+)」', '<span class="corner-bracket">$1</span>') #법령(전체인용)
+        $fullText = [regex]::Replace($fullText, '「([^」]+)」', '<span class="corner-bracket">「$1」</span>') #법령(전체인용)
         $fullText = [regex]::Replace($fullText, '“([^”]+)”', '<span class="quote-pink">$1</span>') #판례
     } 
 
@@ -143,8 +143,8 @@ function Convert-TxtToHtml {
     $fullText = $fullText.Replace([string][char]0x2019, "") # ’ (오른쪽 둥근 작은따옴표)
     $fullText = $fullText.Replace([string][char]0x201C, "") # “ (왼쪽 둥근 큰따옴표)
     $fullText = $fullText.Replace([string][char]0x201D, "") # ” (오른쪽 둥근 큰따옴표)
-    $fullText = $fullText.Replace([string][char]0x300C, "") # 「 (낫표 열기)
-    $fullText = $fullText.Replace([string][char]0x300D, "") # 」 (낫표 닫기)
+    # $fullText = $fullText.Replace([string][char]0x300C, "") # 「 (낫표 열기)
+    # $fullText = $fullText.Replace([string][char]0x300D, "") # 」 (낫표 닫기)
 
     $fullText = $fullText.Replace("<img:", "<img src=") # img:를 html태그로 치환
     $fullText = [regex]::Replace($fullText, '(?i)(<img\b[^>]*>)\s*[\r\n]+(\s*[\r\n]+)*', "`$1`n") # <img ...> 태그 직후에 존재하는 연속 빈 행(공백 행) 일괄 제거
