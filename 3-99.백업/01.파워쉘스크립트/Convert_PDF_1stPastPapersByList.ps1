@@ -421,12 +421,12 @@ foreach ($dirPath in $sortedDirs) {
         $targetPath = Get-ShortcutTargetPath -lnkPath $lnk.FullName -wshShell $shell -shellApp $shellApp
 
         if ([string]::IsNullOrWhiteSpace($targetPath) -or !(Test-Path -LiteralPath $targetPath)) {
-            Write-Host "  [경고] 원본 없음 또는 경로 비어 있음 : $($lnk.Name)" -ForegroundColor Yellow
+            Write-Host "[경고] 원본 없음 또는 경로 비어 있음 : $($lnk.Name)" -ForegroundColor Yellow
             continue
         }
 
         if ([System.IO.Path]::GetExtension($targetPath).ToLower() -ne ".txt") {
-            Write-Host "  [건너뜀] TXT 원본이 아님 : $($lnk.Name) -> $targetPath" -ForegroundColor DarkGray
+            Write-Host "[건너뜀] TXT 원본이 아님 : $($lnk.Name) -> $targetPath" -ForegroundColor DarkGray
             continue
         }
 
@@ -489,7 +489,7 @@ foreach ($dirPath in $sortedDirs) {
         $gsProcess.WaitForExit()
 
         if (Test-Path -LiteralPath $mergedOutputPath) {
-            Write-Host "  >> 병합 완료 : $mergedOutputPath" -ForegroundColor Green
+            Write-Host ">> 병합 완료 : $mergedOutputPath" -ForegroundColor Green
 
             if ($deleteOriginals -eq "Y") {
                 foreach ($pdf in $createdPdfs) {
@@ -499,10 +499,10 @@ foreach ($dirPath in $sortedDirs) {
                 }
             }
         } else {
-            Write-Host "  [오류] 병합 실패 : $mergedOutputPath" -ForegroundColor Red
+            Write-Host "[오류] 병합 실패 : $mergedOutputPath" -ForegroundColor Red
         }
     } else {
-        Write-Host "  [안내] 병합할 PDF가 없어 건너뜁니다 : $cleanDirPath" -ForegroundColor Yellow
+        Write-Host "[안내] 병합할 PDF가 없어 건너뜁니다 : $cleanDirPath" -ForegroundColor Yellow
     }
 
     $dirIdx++

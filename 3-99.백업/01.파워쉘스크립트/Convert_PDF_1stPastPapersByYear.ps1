@@ -1,10 +1,23 @@
-# 1차 기출 문제 PDF 변환 및 병합 자동화 스크립트
-$folder = Get-Location
-$afterFolder = Join-Path $folder "AFTER"
-$mergedOutputPath = Join-Path $afterFolder "Merged.pdf"
+# 1차 기출 문제 PDF 변환 및 병합 자동화 스크립트 (하위 폴더 포함・폴더별 AFTER 저장)
+$folder = (Get-Location).Path.TrimEnd('\')
+$folderName = [System.IO.Path]::GetFileName($folder)
+if ([string]::IsNullOrWhiteSpace($folderName)) {
+    $folderName = "Merged"
+}
 
-if (!(Test-Path -LiteralPath $afterFolder)) { 
-    New-Item -ItemType Directory -Path $afterFolder | Out-Null 
+$scriptFolder = $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($scriptFolder)) {
+    if ($MyInvocation.MyCommand.Path) {
+        $scriptFolder = [System.IO.Path]::GetDirectoryName($MyInvocation.MyCommand.Path)
+    } else {
+        $scriptFolder = $folder
+    }
+}
+$scriptFolder = ([string]$scriptFolder).TrimEnd('\')
+
+$afterFolder = Join-Path $scriptFolder "AFTER"
+if (!(Test-Path -LiteralPath $afterFolder)) {
+    New-Item -ItemType Directory -Path $afterFolder | Out-Null
 }
 
 # -------------------------------------------------------------
@@ -28,11 +41,6 @@ $deleteOriginals = ""
 while ($deleteOriginals -notmatch "^[YN]$") {
     $deleteOriginals = (Read-Host "3. PDF 파일 병합 후 원본 PDF 파일을 삭제하겠습니까? (Y/N)").ToUpper().Trim()
 }
-
-$deleteTxtOriginals = ""
-while ($deleteTxtOriginals -notmatch "^[YN]$") {
-    $deleteTxtOriginals = (Read-Host "4. PDF 파일 병합 후 원본 TXT 파일을 삭제하겠습니까? (Y/N)").ToUpper().Trim()
-}
 Write-Host "---------------------------------------------------------"
 
 # -------------------------------------------------------------
@@ -47,18 +55,27 @@ if (!(Test-Path -LiteralPath $edgePath)) {
     exit
 }
 
-$gs = Get-ChildItem "C:\Program Files\gs\*\bin\gswin64c.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+$gs = Get-ChildItem "C:\Program Files\gs\*\bin\gswin64c.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
 if (!$gs) {
     Write-Host "[오류] Ghostscript가 설치되어 있지 않아 PDF 병합을 진행할 수 없습니다." -ForegroundColor Red
     exit
 }
 
-# 변환 대상 TXT 파일 탐색
-$files = Get-ChildItem -LiteralPath $folder -Filter *.txt | Sort-Object Name
+# 변환 대상 TXT 파일 탐색 (하위 디렉토리 포함, AFTER 제외)
+$localAfterPrefix = (Join-Path $folder "AFTER").ToLower() + '\'
+$scriptAfterPrefix = ($afterFolder + '\').ToLower()
+
+$files = Get-ChildItem -LiteralPath $folder -Filter *.txt -Recurse -File |
+         Where-Object {
+             $fullLower = $_.FullName.ToLower()
+             (-not $fullLower.StartsWith($localAfterPrefix)) -and (-not $fullLower.StartsWith($scriptAfterPrefix))
+         } |
+         Sort-Object FullName
+
 $total = $files.Count
 if ($total -eq 0) {
     Write-Host "가공할 TXT 파일이 존재하지 않습니다." -ForegroundColor Yellow
-    exit 
+    exit
 }
 
 # -------------------------------------------------------------
@@ -75,9 +92,7 @@ function Convert-TxtToHtml {
     $fullText = $lines -join "`n"
     $fullText = [System.Net.WebUtility]::HtmlDecode($fullText)
 
-    # ---------------------------------------------------------
     # [항상 실행] 《...》 내부 배경 강조 배제를 위한 마스킹
-    # ---------------------------------------------------------
     $regexDoubleAngle = [regex]'《[\s\S]*?》'
     $match = $regexDoubleAngle.Matches($fullText)
     $protectedTexts = @()
@@ -103,34 +118,26 @@ function Convert-TxtToHtml {
     $fullText = $fullText.Replace("⭕", $svgCircle)
     $fullText = $fullText.Replace("❌", $svgCross)
 
-    # ---------------------------------------------------------
     # [1번 질의 분기] 쟁점, 법령, 판례 배경 강조 처리
-    # ---------------------------------------------------------
     if ($highlightOption -eq "Y") {
-        $fullText = [regex]::Replace($fullText, '〈([^〉]+)〉', '<span class="case-blue">〈$1〉</span>') #쟁점
-        #법령(조항인용) - HTML 태그 제외
+        $fullText = [regex]::Replace($fullText, '〈([^〉]+)〉', '<span class="case-blue">〈$1〉</span>')
         $fullText = [regex]::Replace($fullText, '(<[^>]+>)|"([^"]+)"', {
             param($m)
             if ($m.Groups[1].Success) {
-                return $m.Groups[1].Value  # 이미 생성된 HTML 태그는 치환하지 않고 원본 유지
+                return $m.Groups[1].Value
             }
-            return "<span class=`"quote-purple`">$($m.Groups[2].Value)</span>" # 본문 큰따옴표 텍스트만 강조 태그로 감쌈
+            return '<span class="quote-purple">' + $m.Groups[2].Value + '</span>'
         })
-        
-        $fullText = [regex]::Replace($fullText, '「([^」]+)」', '<span class="corner-bracket">「$1」</span>') #법령(전체인용)
-        $fullText = [regex]::Replace($fullText, '“([^”]+)”', '<span class="quote-pink">$1</span>') #판례
-    } 
-
-    # ---------------------------------------------------------
-    # [2번 질의 분기] 키워드, 중요 키워드 배경 강조 처리
-    # ---------------------------------------------------------
-    if ($keywordOption -eq "Y") {
-        $fullText = [regex]::Replace($fullText, "'([^']+)'", '<span class="keyword-yellow">$1</span>') #키워드
-        $fullText = [regex]::Replace($fullText, "‘([^’]+)’", '<span class="keyword-gold">$1</span>') #중요키워드
+        $fullText = [regex]::Replace($fullText, '「([^」]+)」', '<span class="corner-bracket">「$1」</span>')
+        $fullText = [regex]::Replace($fullText, '“([^”]+)”', '<span class="quote-pink">$1</span>')
     }
 
-    # 질의와 상관없이 특수문자(작은 따옴표(')와 큰 따옴표(")) 삭제(HTML 태그 제외)
-    # 쟁점용 〈(U+3008)과 〉(U+3009)는 유지
+    # [2번 질의 분기] 키워드, 중요 키워드 배경 강조 처리
+    if ($keywordOption -eq "Y") {
+        $fullText = [regex]::Replace($fullText, "'([^']+)'", '<span class="keyword-yellow">$1</span>')
+        $fullText = [regex]::Replace($fullText, "‘([^’]+)’", '<span class="keyword-gold">$1</span>')
+    }
+
     $fullText = [regex]::Replace($fullText, '(<[^>]+>)|[''""]', {
         param($m)
         if ($m.Groups[1].Success) {
@@ -139,42 +146,34 @@ function Convert-TxtToHtml {
         return ""
     })
 
-    $fullText = $fullText.Replace([string][char]0x2018, "") # ‘ (왼쪽 둥근 작은따옴표)
-    $fullText = $fullText.Replace([string][char]0x2019, "") # ’ (오른쪽 둥근 작은따옴표)
-    $fullText = $fullText.Replace([string][char]0x201C, "") # “ (왼쪽 둥근 큰따옴표)
-    $fullText = $fullText.Replace([string][char]0x201D, "") # ” (오른쪽 둥근 큰따옴표)
-    # $fullText = $fullText.Replace([string][char]0x300C, "") # 「 (낫표 열기)
-    # $fullText = $fullText.Replace([string][char]0x300D, "") # 」 (낫표 닫기)
+    $fullText = $fullText.Replace([string][char]0x2018, "")
+    $fullText = $fullText.Replace([string][char]0x2019, "")
+    $fullText = $fullText.Replace([string][char]0x201C, "")
+    $fullText = $fullText.Replace([string][char]0x201D, "")
 
-    $fullText = $fullText.Replace("<img:", "<img src=") # img:를 html태그로 치환
-    $fullText = [regex]::Replace($fullText, '(?i)(<img\b[^>]*>)\s*[\r\n]+(\s*[\r\n]+)*', "`$1`n") # <img ...> 태그 직후에 존재하는 연속 빈 행(공백 행) 일괄 제거
+    $fullText = $fullText.Replace("<img:", "<img src=")
+    $fullText = [regex]::Replace($fullText, '(?i)(<img\b[^>]*>)\s*[\r\n]+(\s*[\r\n]+)*', "`$1`n")
 
-    # ---------------------------------------------------------
     # [항상 실행] 마스킹해둔 《...》 원본 복원
-    # ---------------------------------------------------------
     for ($k = 0; $k -lt $protectedTexts.Count; $k++) {
         $placeholder = "___EXCLUDED_DOUBLE_ANGLE_${k}___"
         $restoredContent = $protectedTexts[$k].Replace("`n", "<br>")
         $fullText = $fullText.Replace($placeholder, $restoredContent)
     }
 
-    # 개별 행 단위 처리 진행
     $processedLines = $fullText -split "`n"
     $htmlLines = @()
 
     foreach ($line in $processedLines) {
         $cleanLine = $line
-
         $cleanLine = [regex]::Replace($cleanLine, '(<(?:제\d+|인사.|경조.|보충|입문)[^>]*>)', '<span class="chapter">$1</span>')
-
         $cleanTrimmed = $cleanLine.Trim()
 
         if ([string]::IsNullOrEmpty($cleanTrimmed)) {
-            $htmlLines += "<p class=`"blank-line`">&nbsp;</p>"
+            $htmlLines += '<p class="blank-line">&nbsp;</p>'
             continue
         }
 
-        # 문단 선두 분류 스타일 적용
         $pClass = "bold-text"
         if ($cleanTrimmed.StartsWith("－")) {
             $pClass = "normal-text"
@@ -183,49 +182,31 @@ function Convert-TxtToHtml {
             $pClass = "problem-title"
         }
 
-        # 목차 숫자 강조 제외 (일반 텍스트로 유지)
         $processedText = $cleanLine
 
-        # ---------------------------------------------------------
-        # [우선순위 치환] 0. [각주] 문자열을 목차 대괄호(.statute-blue)와 동일 색상으로 강조
-        # ---------------------------------------------------------
         $processedText = [regex]::Replace($processedText, '(<[^>]+>)|(\[각주\])', {
             param($m)
-            if ($m.Groups[1].Success) {
-                return $m.Groups[1].Value
-            }
-            return "<span class=`"statute-blue`">$($m.Groups[2].Value)</span>"
+            if ($m.Groups[1].Success) { return $m.Groups[1].Value }
+            return '<span class="statute-blue">' + $m.Groups[2].Value + '</span>'
         })
 
-        # ---------------------------------------------------------
-        # [우선순위 치환] 1. 판결요지([1], [2]) 배경 강조
-        # ---------------------------------------------------------
         $processedText = [regex]::Replace($processedText, '(<[^>]+>)|(\[\d+\])', {
             param($m)
-            if ($m.Groups[1].Success) {
-                return $m.Groups[1].Value
-            }
-            return "<span class=`"case-num-bg`">$($m.Groups[2].Value)</span>"
+            if ($m.Groups[1].Success) { return $m.Groups[1].Value }
+            return '<span class="case-num-bg">' + $m.Groups[2].Value + '</span>'
         })
 
-        # ---------------------------------------------------------
-        # [우선순위 치환] 2. 목차 라인(로마숫자 등으로 시작하는 행)에 포함된 법 조문 번호 대괄호만 파란색 강조
-        # (본문 내 텍스트는 제외)
-        # ---------------------------------------------------------
         if ($cleanTrimmed -match '^([ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.|\d+\.|\(\d+\)|[①-㉚]|[㉮-㉻]|[㉠-㉭]|[ⓐ-ⓩ]|[⒜-⒵][ａ-ｚ])') {
             $processedText = [regex]::Replace($processedText, '(<[^>]+>)|(\[[^\]]+\])', {
                 param($m)
-                if ($m.Groups[1].Success) {
-                    return $m.Groups[1].Value
-                }
-                return "<span class=`"statute-blue`">$($m.Groups[2].Value)</span>"
+                if ($m.Groups[1].Success) { return $m.Groups[1].Value }
+                return '<span class="statute-blue">' + $m.Groups[2].Value + '</span>'
             })
         }
 
-        $htmlLines += "<p class=`"$pClass`">$processedText</p>"
+        $htmlLines += '<p class="' + $pClass + '">' + $processedText + '</p>'
     }
 
-    # HTML 구조 정의
     $htmlContent = @"
 <!DOCTYPE html>
 <html>
@@ -233,7 +214,7 @@ function Convert-TxtToHtml {
         <meta charset="UTF-8">
         <style>
             @page { size: A4; margin: 1cm 1.3cm 1cm 1.3cm; }
-            body {  
+            body {
                 font-family: "함초롬돋움", sans-serif;
                 font-size: 7.7pt;
                 line-height: 1.6;
@@ -246,118 +227,68 @@ function Convert-TxtToHtml {
                 white-space: pre-wrap;
                 word-break: break-all;
                 text-align: justify;
-                text-justify:
-                inter-character;
+                text-justify: inter-character;
             }
             span {
                 vertical-align: baseline;
                 line-height: inherit;
                 display: inline;
             }
-
-            .blank-line {
-                height: 8pt; 
-            }
-            .bold-text {
-                font-weight: bold;
-            }
-            .normal-text {
-                font-weight: normal;
-                color: "#000000";
-            }
-            .problem-title {
-                color: #0000FF;
-                font-weight:bold;
-            }
-            .chapter {
-                color: #FF0000;
-                font-weight: bold;
-            }
-            .star-red {
-                color: #FF0000;
-            }
-
-            /* 목차 내 대괄호(법령번호) 및 [각주] 강조 */
-            .statute-blue {
-                color: #009999;
-            }
-            /* 판결요지 번호 [1], [2] 배경색 강조 */
+            .blank-line { height: 8pt; }
+            .bold-text { font-weight: bold; }
+            .normal-text { font-weight: normal; color: '#000000'; }
+            .problem-title { color: #0000FF; font-weight:bold; }
+            .chapter { color: #FF0000; font-weight: bold; }
+            .star-red { color: #FF0000; }
+            .statute-blue { color: #009999; }
             .case-num-bg {
                 background: linear-gradient(to top, #B7CCE4 90%, transparent 90%);
                 display: inline;
                 box-decoration-break: clone;
                 -webkit-box-decoration-break: clone;
-                padding-top: 0.6px;
-                padding-bottom: 1.2px;
-                padding-left: 0.5px;
-                padding-right: 1px;
+                padding: 0.6px 1px 1.2px 0.5px;
             }
-
-            /*쟁점*/
             .case-blue {
                 background: linear-gradient(to top, #CCE0FF 90%, transparent 90%);
                 display: inline;
                 box-decoration-break: clone;
                 -webkit-box-decoration-break: clone;
-                padding-top: 0.8px;
-                padding-bottom: 1.2px;
-                padding-left: 0.5px;
-                padding-right: 0.5px;
+                padding: 0.8px 0.5px 1.2px 0.5px;
             }
-            /*법령(조항 인용)*/
             .quote-purple {
                 background: linear-gradient(to top, #DCBEFF 90%, transparent 90%);
                 display: inline;
                 box-decoration-break: clone;
                 -webkit-box-decoration-break: clone;
-                padding-top: 0.8px;
-                padding-bottom: 1.2px;
-                padding-left: 0.5px;
-                padding-right: 0.5px;
+                padding: 0.8px 0.5px 1.2px 0.5px;
             }
-            /*법령(전체 인용)*/
             .corner-bracket {
                 background: linear-gradient(to top, #C382D2 90%, transparent 90%);
                 display: inline;
                 box-decoration-break: clone;
                 -webkit-box-decoration-break: clone;
-                padding-top: 0.8px;
-                padding-bottom: 1.2px;
-                padding-left: 0.5px;
-                padding-right: 0.5px;
+                padding: 0.8px 0.5px 1.2px 0.5px;
             }
-            /*판례*/
             .quote-pink {
                 background: linear-gradient(to top, #FF89FF 90%, transparent 90%);
                 display: inline;
                 box-decoration-break: clone;
                 -webkit-box-decoration-break: clone;
-                padding-top: 0.8px;
-                padding-bottom: 1.2px;
-                padding-left: 0.5px;
-                padding-right: 0.5px;
+                padding: 0.8px 0.5px 1.2px 0.5px;
             }
-            /*키워드*/
             .keyword-yellow {
                 background: linear-gradient(to top, #FFFC00 90%, transparent 90%);
                 display: inline;
                 box-decoration-break: clone;
                 -webkit-box-decoration-break: clone;
-                padding-top: 0.8px;
-                padding-bottom: 1.2px;
-                padding-left: 0.5px;
-                padding-right: 0.5px;
+                padding: 0.8px 0.5px 1.2px 0.5px;
             }
-            /*중요 키워드*/
             .keyword-gold {
                 background: linear-gradient(to top, #DCB406 90%, transparent 90%);
                 display: inline;
                 box-decoration-break: clone;
                 -webkit-box-decoration-break: clone;
-                padding-top: 0.8px;
-                padding-bottom: 1.2px;
-                padding-left: 0.5px;
-                padding-right: 0.5px;
+                padding: 0.8px 0.5px 1.2px 0.5px;
             }
         </style>
     </head>
@@ -368,121 +299,127 @@ function Convert-TxtToHtml {
 }
 
 # -------------------------------------------------------------
-# [루프 구동] 개별 파일 PDF 변환 수행
+# [단계 3] TXT 위치 폴더별 그룹화 및 개별 PDF 변환
 # -------------------------------------------------------------
-$createdPdfPaths = @()
-$idx = 1
-
+$dirMap = @{}
 foreach ($file in $files) {
-    Write-Host "[$idx/$total] 처리중 : $($file.Name)"
+    $dirPath = ([string]$file.DirectoryName).TrimEnd('\')
+    if (-not $dirMap.ContainsKey($dirPath)) {
+        $dirMap[$dirPath] = @()
+    }
+    $dirMap[$dirPath] += $file
+}
 
-    Write-Host "  1. HTML 변환 및 스타일 가공 ([쟁점, 법령(학자), 판례(저술)] 강조 : $keepHighlight, [키워드, 중요 키워드] 강조 : $keepKeywordHighlight)" -ForegroundColor Gray
-    $htmlResult = Convert-TxtToHtml $file.FullName $keepHighlight $keepKeywordHighlight
-    
-    $tempHtmlPath = Join-Path $folder "$($file.BaseName).html"
-    [System.IO.File]::WriteAllText($tempHtmlPath, $htmlResult, [System.Text.Encoding]::UTF8)
+$sortedDirs = @($dirMap.Keys | Sort-Object)
+$usedMergedNames = @{}
+$dirIdx = 1
+$totalDirs = $sortedDirs.Count
 
-    Write-Host "  2. 백그라운드 PDF 인쇄 진행" -ForegroundColor Gray
-    # 원본 텍스트 파일명과 동일한 PDF 파일명 생성 (예: 1-01-01.txt -> 1-01-01.pdf)
-    $pdfName = "$($file.BaseName).pdf"
-    $pdfPath = Join-Path $afterFolder $pdfName
-
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $edgePath
-    $psi.UseShellExecute = $false
-    $psi.CreateNoWindow = $true
-    $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
-    $psi.RedirectStandardError = $true
-    $psi.RedirectStandardOutput = $true
-
-    [void]$psi.ArgumentList.Add("--headless")
-    [void]$psi.ArgumentList.Add("--disable-gpu")
-    [void]$psi.ArgumentList.Add("--no-pdf-header-footer")
-    [void]$psi.ArgumentList.Add("--print-to-pdf-no-header")
-    [void]$psi.ArgumentList.Add("--enable-print-browser")
-    [void]$psi.ArgumentList.Add("--print-to-pdf=$pdfPath")
-    [void]$psi.ArgumentList.Add($tempHtmlPath)
-
-    $process = New-Object System.Diagnostics.Process
-    $process.StartInfo = $psi
-    $null = $process.Start()
-    $process.WaitForExit()
-
-    if (Test-Path -LiteralPath $tempHtmlPath) { Remove-Item -LiteralPath $tempHtmlPath -Force }
-
-    if (Test-Path -LiteralPath $pdfPath) {
-        $createdPdfPaths += $pdfPath
+foreach ($dirPath in $sortedDirs) {
+    $dirName = [System.IO.Path]::GetFileName($dirPath)
+    if ([string]::IsNullOrWhiteSpace($dirName)) {
+        $dirName = "Merged"
     }
 
-    Write-Host "  3. 변환 완료"
-    Write-Host ""
-    $idx++
-}
+    $mergedBaseName = $dirName
+    $mergedKey = $mergedBaseName.ToLower()
+    if ($usedMergedNames.ContainsKey($mergedKey)) {
+        $relDir = if ($dirPath.Length -gt $folder.Length) { $dirPath.Substring($folder.Length).TrimStart('\') } else { $dirName }
+        $relTag = ($relDir -replace '[\\/:*?"<>|]', '_')
+        $mergedBaseName = "${dirName}_${relTag}"
+    }
+    $usedMergedNames[$mergedBaseName.ToLower()] = $true
 
-# -------------------------------------------------------------
-# [단계 3] Ghostscript 활용 PDF 병합
-# -------------------------------------------------------------
-Write-Host "[단계 3] Ghostscript 결합 및 병합 작업 시작..."
+    $mergedOutputPath = Join-Path $afterFolder "${mergedBaseName}.pdf"
+    $dirFiles = @($dirMap[$dirPath] | Sort-Object Name)
+    $createdInDir = @()
+    $fileSeq = 1
 
-$mergeList = Get-ChildItem -LiteralPath $afterFolder -Filter *.pdf | 
-             Where-Object { $_.FullName -ne $mergedOutputPath } | 
-             Sort-Object Name
+    Write-Host "[$dirIdx/$totalDirs] 폴더 처리중 : $dirPath (TXT $($dirFiles.Count)개)"
 
-if ($mergeList.Count -eq 0) {
-    Write-Host "병합할 PDF 파일이 존재하지 않아 종료합니다." -ForegroundColor Yellow
-    exit
-}
+    foreach ($file in $dirFiles) {
+        $safeBase = "{0:D4}_{1}" -f $fileSeq, $file.BaseName
+        Write-Host "- 변환중 : $($file.Name)" -ForegroundColor Gray
 
-$gsPsi = New-Object System.Diagnostics.ProcessStartInfo
-$gsPsi.FileName = $gs.FullName
-$gsPsi.UseShellExecute = $false
-$gsPsi.CreateNoWindow = $true
+        $htmlResult = Convert-TxtToHtml $file.FullName $keepHighlight $keepKeywordHighlight
+        $tempHtmlPath = Join-Path $dirPath "${safeBase}.html"
+        $pdfPath = Join-Path $dirPath "${safeBase}.pdf"
 
-[void]$gsPsi.ArgumentList.Add("-dBATCH")
-[void]$gsPsi.ArgumentList.Add("-dNOPAUSE")
-[void]$gsPsi.ArgumentList.Add("-q")
-[void]$gsPsi.ArgumentList.Add("-sDEVICE=pdfwrite")
-[void]$gsPsi.ArgumentList.Add("-sOutputFile=$mergedOutputPath")
+        [System.IO.File]::WriteAllText($tempHtmlPath, $htmlResult, [System.Text.Encoding]::UTF8)
 
-foreach ($pdf in $mergeList) {
-    [void]$gsPsi.ArgumentList.Add($pdf.FullName)
-}
+        $psi = New-Object System.Diagnostics.ProcessStartInfo
+        $psi.FileName = $edgePath
+        $psi.UseShellExecute = $false
+        $psi.CreateNoWindow = $true
+        $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+        $psi.RedirectStandardError = $true
+        $psi.RedirectStandardOutput = $true
 
-$gsProcess = New-Object System.Diagnostics.Process
-$gsProcess.StartInfo = $gsPsi
-$null = $gsProcess.Start()
-$gsProcess.WaitForExit()
+        [void]$psi.ArgumentList.Add("--headless")
+        [void]$psi.ArgumentList.Add("--disable-gpu")
+        [void]$psi.ArgumentList.Add("--no-pdf-header-footer")
+        [void]$psi.ArgumentList.Add("--print-to-pdf-no-header")
+        [void]$psi.ArgumentList.Add("--enable-print-browser")
+        [void]$psi.ArgumentList.Add("--print-to-pdf=$pdfPath")
+        [void]$psi.ArgumentList.Add($tempHtmlPath)
 
-if (Test-Path -LiteralPath $mergedOutputPath) {
-    Write-Host ">> 전체 병합 완료 : $mergedOutputPath"
-    
-    if ($deleteOriginals -eq "Y") {
-        Write-Host ">> 3. 옵션(Y)에 따라 개별 원본 PDF 파일 청소를 시작합니다."
-        foreach ($pdf in $mergeList) {
-            if (Test-Path -LiteralPath $pdf.FullName) {
-                Remove-Item -LiteralPath $pdf.FullName -Force
-            }
+        $process = New-Object System.Diagnostics.Process
+        $process.StartInfo = $psi
+        $null = $process.Start()
+        $process.WaitForExit()
+
+        if (Test-Path -LiteralPath $tempHtmlPath) { Remove-Item -LiteralPath $tempHtmlPath -Force }
+
+        if ((Test-Path -LiteralPath $pdfPath) -and ($pdfPath -ne $mergedOutputPath)) {
+            $createdInDir += $pdfPath
         }
-        Write-Host ">> 개별 원본 PDF 파일 삭제 완료."
-    } else {
-        Write-Host ">> 3. 옵션(N)에 따라 개별 원본 PDF 파일들을 그대로 보존합니다."
+        $fileSeq++
     }
 
-    if ($deleteTxtOriginals -eq "Y") {
-        Write-Host ">> 4. 옵션(Y)에 따라 원본 TXT 파일 청소를 시작합니다."
-        foreach ($txtFile in $files) {
-            if (Test-Path -LiteralPath $txtFile.FullName) {
-                Remove-Item -LiteralPath $txtFile.FullName -Force
-            }
+    # ---------------------------------------------------------
+    # [단계 4] 각 폴더의 개별 PDF를 <폴더명>.pdf로 병합 후 AFTER 저장
+    # ---------------------------------------------------------
+    if ($createdInDir.Count -gt 0) {
+        $gsPsi = New-Object System.Diagnostics.ProcessStartInfo
+        $gsPsi.FileName = $gs.FullName
+        $gsPsi.UseShellExecute = $false
+        $gsPsi.CreateNoWindow = $true
+
+        [void]$gsPsi.ArgumentList.Add("-dBATCH")
+        [void]$gsPsi.ArgumentList.Add("-dNOPAUSE")
+        [void]$gsPsi.ArgumentList.Add("-q")
+        [void]$gsPsi.ArgumentList.Add("-sDEVICE=pdfwrite")
+        [void]$gsPsi.ArgumentList.Add("-sOutputFile=$mergedOutputPath")
+
+        foreach ($pdf in $createdInDir) {
+            [void]$gsPsi.ArgumentList.Add($pdf)
         }
-        Write-Host ">> 원본 TXT 파일 삭제 완료."
+
+        $gsProcess = New-Object System.Diagnostics.Process
+        $gsProcess.StartInfo = $gsPsi
+        $null = $gsProcess.Start()
+        $gsProcess.WaitForExit()
+
+        if (Test-Path -LiteralPath $mergedOutputPath) {
+            Write-Host ">> 폴더 병합 완료 : $mergedOutputPath" -ForegroundColor Green
+
+            if ($deleteOriginals -eq "Y") {
+                foreach ($pdf in $createdInDir) {
+                    if (Test-Path -LiteralPath $pdf) {
+                        Remove-Item -LiteralPath $pdf -Force
+                    }
+                }
+            }
+        } else {
+            Write-Host "[오류] 폴더 병합 실패 : $mergedOutputPath" -ForegroundColor Red
+        }
     } else {
-        Write-Host ">> 4. 옵션(N)에 따라 원본 TXT 파일들을 그대로 보존합니다."
+        Write-Host "[안내] 병합할 PDF가 없어 건너뜁니다 : $dirPath" -ForegroundColor Yellow
     }
-} else {
-    Write-Host "[오류] PDF 병합 중 예상치 못한 문제가 발생했습니다." -ForegroundColor Red
+
+    $dirIdx++
 }
 
 Write-Host "=============================================================="
-Write-Host " 모든 자동화 변환 및 제어 공정이 성공적으로 종결되었습니다."
+Write-Host " 모든 폴더별 PDF 변환 및 AFTER 병합이 완료되었습니다."
 Write-Host "=============================================================="
