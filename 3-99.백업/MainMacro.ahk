@@ -272,7 +272,8 @@ ReplaceSingleQuotes()
 !4::ExecuteAction(WrapOrCleanSelectedText, "「", "」") ;법령 전체
 !5::ExecuteAction(WrapOrCleanSelectedText, "“", "”") ;판례, 학자저서(논문)
 !6::ExecuteAction(WrapOrCleanSelectedText, "〈", "〉") ;쟁점
-!7::ExecuteAction(WrapOrCleanSelectedText, "``", "``") ;`강조
+!7::ExecuteAction(WrapOrCleanSelectedText, "``", "``") ;`로 태그(배경색 강조 없음)
+!8::ExecuteAction(WrapOrCleanSelectedText, "｢", "｣") ;"문제"의 법령
 !d::ExecuteAction(WrapOrCleanSelectedText) ;전체 특수문자 삭제
 !c::ExecuteAction(DeleteQuotes) ;강조용 따옴표 전체 삭제
 !r::ExecuteAction(ReplaceSingleQuotes) ;강조용 따옴표 대체(‘’ → ')
