@@ -33,16 +33,15 @@
 ;^Right::SendInput "  "
 !`::SendInput "・"
 !-::SendInput "－"
-![::SendInput "‘"
-!]::SendInput "’"
-!;::SendInput "“"
-!'::SendInput "”"
-!,::SendInput "〈"
-!.::SendInput "〉"
-!9::SendInput "「"
-!0::SendInput "」"
-!a::SendInput " × → "
-!s::SendInput "Ⅴ"
+; ![::SendInput "‘"
+; !]::SendInput "’"
+; !;::SendInput "“"
+; !'::SendInput "”"
+; !,::SendInput "〈"
+; !.::SendInput "〉"
+; !9::SendInput "「"
+; !0::SendInput "」"
+; !a::SendInput " × → "
 ; #HotIf ;조건 해제 (이후 작성되는 다른 단축키는 글로벌 적용)
 
 #HotIf WinActive("ahk_exe Code.exe") ;Visual Studio Code 내에서만 실행
@@ -266,17 +265,17 @@ ReplaceSingleQuotes()
 }
 
 ; 단축키 매핑 (ExecuteAction을 거쳐 실행 이력 기록)
-!1::ExecuteAction(WrapOrCleanSelectedText, "'", "'") ;기본 강조
+!1::ExecuteAction(WrapOrCleanSelectedText, "'", "'") ;기본 강조(문장 등)
 !2::ExecuteAction(WrapOrCleanSelectedText, "‘", "’") ;키워드 강조
 !3::ExecuteAction(WrapOrCleanSelectedText, "`"", "`"") ;법령, 학자이름
 !4::ExecuteAction(WrapOrCleanSelectedText, "「", "」") ;법령 전체
 !5::ExecuteAction(WrapOrCleanSelectedText, "“", "”") ;판례, 학자저서(논문)
 !6::ExecuteAction(WrapOrCleanSelectedText, "〈", "〉") ;쟁점
-!7::ExecuteAction(WrapOrCleanSelectedText, "``", "``") ;`로 태그(배경색 강조 없음)
-!8::ExecuteAction(WrapOrCleanSelectedText, "｢", "｣") ;"문제"의 법령
-!d::ExecuteAction(WrapOrCleanSelectedText) ;전체 특수문자 삭제
-!c::ExecuteAction(DeleteQuotes) ;강조용 따옴표 전체 삭제
-!r::ExecuteAction(ReplaceSingleQuotes) ;강조용 따옴표 대체(‘’ → ')
+!7::ExecuteAction(WrapOrCleanSelectedText, "``", "``") ;배경 없는 강조
+!8::ExecuteAction(WrapOrCleanSelectedText, "｢", "｣") ;배경 없는 법령
+!d::ExecuteAction(WrapOrCleanSelectedText) ;전체 배경 삭제
+!c::ExecuteAction(DeleteQuotes) ;강조(노랑, 진노랑) 전체 삭제
+!r::ExecuteAction(ReplaceSingleQuotes) ;강조 대체(진노랑 → 노랑)
 
 ; F4 키 : 직전 수행 기능 재실행
 F4::RepeatLastAction()
